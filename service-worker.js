@@ -1,4 +1,4 @@
-const CACHE = "pickleball-v03";
+const CACHE = "pickleball-v04";
 
 const FILES = [
   "./",

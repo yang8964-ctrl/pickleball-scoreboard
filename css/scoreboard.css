@@ -239,3 +239,18 @@ render();
   color: #101b2d;
   min-width: 140px;
 }
+
+.voice-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.voice-controls select { font: inherit; padding: 8px; border-radius: 8px; }
+.voice-controls label { font-size: 13px; }
+#voiceStatus { color: #a9bed9; font-size: 13px; min-height: 1em; }
+@media(max-width:600px) {
+  header { flex-wrap: wrap; }
+  .voice-controls { justify-content: flex-start; }
+}

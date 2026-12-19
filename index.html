@@ -24,16 +24,17 @@
     <option value="en-US">English</option>
     <option value="zh-CN">中文</option>
   </select>
-<div class="voice-controls">
   <button id="voice" class="secondary" aria-label="Turn microphone on or off">
     🎙 Mic Off
   </button>
   <button id="speakScore" class="secondary" aria-label="Announce current score">
     🔊 Score
   </button>
-</div>
+  <label><input id="autoAnnounce" type="checkbox" checked> Auto announce</label>
 </div>
     </header>
+
+    <p id="voiceStatus" role="status" aria-live="polite"></p>
 
     <section class="mode-selector">
       <label for="gameMode">GAME MODE</label>
@@ -80,6 +81,6 @@
     <footer>Traditional doubles scoring · Game to 11 · Win by 2</footer>
   </main>
   <script src="js/app.js"></script>
+  <script src="js/register.js"></script>
 </body>
 </html>
-<script src="js/register.js"></script>

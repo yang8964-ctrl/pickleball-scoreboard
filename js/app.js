@@ -8,7 +8,6 @@
   let state;
   let history = [];
   let recognition = null;
-  let voiceOn = false;
 
   function initialState() {
     return {
@@ -110,6 +109,7 @@
     });
 
     render();
+    if ($("autoAnnounce").checked) announceScore();
   }
 
   function undo() {
@@ -118,6 +118,7 @@
     const last = history.pop();
     state = last.previous;
     render();
+    if ($("autoAnnounce").checked) announceScore();
   }
 
   function newGame() {
@@ -149,84 +150,157 @@
 
   modeSelect.addEventListener("change", changeMode);
 
-  function processCommand(text) {
-    const t = text.toLowerCase().trim();
+  let listeningRequested = false;
+  let speaking = false;
+  let restartTimer = null;
+  let announcementId = 0;
 
-    if (/team a won|a队赢|a队得分|a队胜/.test(t)) {
-      awardPoint("A");
-    } else if (/team b won|b队赢|b队得分|b队胜/.test(t)) {
-      awardPoint("B");
-    } else if (/undo|撤销|退回/.test(t)) {
-      undo();
-    } else if (/new game|重新开始|新比赛/.test(t)) {
-      newGame();
-    } else {
-      $("status").textContent = "COMMAND NOT RECOGNIZED";
-    }
+  function voiceStatus(message) {
+    $("voiceStatus").textContent = message;
   }
 
-
-  function stopVoice() {
-    voiceOn = false;
-    if (recognition) recognition.stop();
-    recognition = null;
-    $("voice").textContent = "🎙 Mic Off";
-    $("speakScore").textContent = "🔊 Score";
+  function updateMic() {
+    $("voice").textContent = listeningRequested ? "🎙 Mic On" : "🎙 Mic Off";
+    $("voice").setAttribute("aria-pressed", String(listeningRequested));
   }
 
-  function startVoice() {
-    const SpeechRecognition =
-      window.SpeechRecognition || window.webkitSpeechRecognition;
-
-    if (!SpeechRecognition) {
-      $("status").textContent = "Speech recognition unavailable";
+  function announceScore() {
+    if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
+      voiceStatus("Score speech is unavailable in this browser.");
       return;
     }
-
-    recognition = new SpeechRecognition();
-    recognition.continuous = true;
-    recognition.interimResults = false;
-    recognition.lang = "en-US";
-
-    recognition.onresult = event => {
-      const text =
-        event.results[event.results.length - 1][0].transcript;
-      processCommand(text);
+    const chinese = $("voiceLanguage").value === "zh-CN";
+    const serving = state.servingTeam === "A" ? state.scoreA : state.scoreB;
+    const receiving = state.servingTeam === "A" ? state.scoreB : state.scoreA;
+    const message = chinese
+      ? `当前比分 ${serving} 比 ${receiving}${mode === "doubles" ? `，第 ${state.server} 发球` : ""}`
+      : `Score ${serving} to ${receiving}${mode === "doubles" ? `, server ${state.server}` : ""}.`;
+    const id = ++announcementId;
+    speaking = true;
+    clearTimeout(restartTimer);
+    if (recognition) {
+      const old = recognition;
+      recognition = null;
+      old.abort();
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(message);
+    utterance.lang = $("voiceLanguage").value;
+    utterance.rate = 0.9;
+    const finished = () => {
+      if (id !== announcementId) return;
+      speaking = false;
+      if (listeningRequested) scheduleRecognition();
+      else voiceStatus("");
     };
-
-    recognition.onerror = event => {
-      $("status").textContent = "Voice error: " + event.error;
+    utterance.onend = finished;
+    utterance.onerror = () => {
+      if (id !== announcementId) return;
+      finished();
+      voiceStatus("Score announcement could not be played.");
     };
+    window.speechSynthesis.speak(utterance);
+  }
 
-    recognition.onend = () => {
-      if (voiceOn && recognition) {
-        try { recognition.start(); } catch (e) {}
-      }
-    };
+  function processCommand(text) {
+    const t = text.toLowerCase().trim().replace(/[\s，。！!,.]/g, "");
+    if (/^(team)?a(won|wins|scores|scored|point)$|^a队(赢|得分|胜|赢了)$/.test(t)) {
+      awardPoint("A");
+    } else if (/^(team)?b(won|wins|scores|scored|point)$|^b队(赢|得分|胜|赢了)$/.test(t)) {
+      awardPoint("B");
+    } else if (/^(undo|撤销|退回)$/.test(t)) {
+      undo();
+    } else if (/^(score|whatsthescore|比分|报分)$/.test(t)) {
+      announceScore();
+      return;
+    } else if (/^(newgame|重新开始|新比赛)$/.test(t)) {
+      newGame();
+    } else {
+      voiceStatus("Command not recognized: " + text);
+      return;
+    }
+    voiceStatus("Recognized: " + text);
+  }
 
-    voiceOn = true;
-    $("voice").textContent = "🔊 Voice On";
-    try {
-      recognition.start();
-      $("status").textContent = "LISTENING";
-    } catch (e) {
-      stopVoice();
-      $("status").textContent = "Cannot start voice recognition";
+  function scheduleRecognition() {
+    clearTimeout(restartTimer);
+    if (listeningRequested && !speaking && !recognition) {
+      restartTimer = setTimeout(startRecognition, 400);
     }
   }
 
-$("voice").addEventListener("click", () => {
-  if (voiceOn) {
-    stopVoice();
-  } else {
-    startVoice();
+  function stopVoice() {
+    listeningRequested = false;
+    clearTimeout(restartTimer);
+    const old = recognition;
+    recognition = null;
+    if (old) old.abort();
+    updateMic();
+    voiceStatus("Microphone off.");
   }
-});
 
-$("speakScore").addEventListener("click", () => {
-  announceScore();
-});
+  function startRecognition() {
+    if (!listeningRequested || speaking || recognition) return;
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      stopVoice();
+      voiceStatus("Speech recognition is unavailable in this browser.");
+      return;
+    }
+    const session = new SpeechRecognition();
+    recognition = session;
+    session.continuous = true;
+    session.interimResults = false;
+    session.lang = $("voiceLanguage").value;
+    session.onstart = () => {
+      if (recognition === session) voiceStatus("Listening for commands.");
+    };
+    session.onresult = event => {
+      if (recognition !== session) return;
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        if (event.results[i].isFinal) processCommand(event.results[i][0].transcript);
+      }
+    };
+    session.onerror = event => {
+      if (recognition !== session) return;
+      if (event.error !== "no-speech" && event.error !== "aborted") {
+        stopVoice();
+        voiceStatus("Microphone error: " + event.error);
+      }
+    };
+    session.onend = () => {
+      if (recognition === session) {
+        recognition = null;
+        scheduleRecognition();
+      }
+    };
+    try {
+      session.start();
+    } catch (error) {
+      stopVoice();
+      voiceStatus("Cannot start microphone: " + error.message);
+    }
+  }
 
+  $("voice").addEventListener("click", () => {
+    if (listeningRequested) stopVoice();
+    else {
+      listeningRequested = true;
+      updateMic();
+      startRecognition();
+    }
+  });
+
+  $("voiceLanguage").addEventListener("change", () => {
+    if (recognition) {
+      const old = recognition;
+      recognition = null;
+      old.abort();
+      scheduleRecognition();
+    }
+  });
+  $("speakScore").addEventListener("click", announceScore);
+  updateMic();
 
   mode = modeSelect.value || "doubles";
   modeSelect.value = mode;

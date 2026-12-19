@@ -203,14 +203,14 @@
   }
 
   function processCommand(text) {
-    const t = text.toLowerCase().trim().replace(/[\s，。！!,.]/g, "");
+    const t = text.toLowerCase().trim().replace(/[\s，。！!,.'’]/g, "");
     if (/^(team)?a(won|wins|scores|scored|point)$|^a队(赢|得分|胜|赢了)$/.test(t)) {
       awardPoint("A");
     } else if (/^(team)?b(won|wins|scores|scored|point)$|^b队(赢|得分|胜|赢了)$/.test(t)) {
       awardPoint("B");
     } else if (/^(undo|撤销|退回)$/.test(t)) {
       undo();
-    } else if (/^(score|whatsthescore|比分|报分)$/.test(t)) {
+    } else if (/^(score|whatsthescore|whatisthescore|比分|报分)$/.test(t)) {
       announceScore();
       return;
     } else if (/^(newgame|重新开始|新比赛)$/.test(t)) {

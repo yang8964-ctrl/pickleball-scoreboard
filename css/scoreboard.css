@@ -57,164 +57,6 @@ footer { text-align: center; color: #8295af; margin: 24px 0; font-size: 12px; }
   .score { font-size: 100px; }
   header { align-items: flex-start; }
 }
-</EOF>
-
-
-cd "/Volumes/Mac Ds/Users/mac/Projects/pickleball-scoreboard"
-
-cat > js/app.js <<'EOF'
-const KEY = "pickleball-v02";
-
-const initial = () => ({
-  scoreA: 0,
-  scoreB: 0,
-  serving: "A",
-  server: 2,
-  history: [],
-  events: [],
-  gameOver: false
-});
-
-let game = load();
-
-function load() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(KEY));
-    return saved || initial();
-  } catch {
-    return initial();
-  }
-}
-
-function save() {
-  localStorage.setItem(KEY, JSON.stringify(game));
-}
-
-function snapshot() {
-  const { history, events, ...state } = game;
-  return JSON.parse(JSON.stringify(state));
-}
-
-function announce(message) {
-  if (!voiceOn || !("speechSynthesis" in window)) return;
-  speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(message);
-  utterance.lang = "en-US";
-  utterance.rate = 0.9;
-  speechSynthesis.speak(utterance);
-}
-
-let voiceOn = true;
-
-function score(team) {
-  if (game.gameOver || team !== game.serving) return;
-
-  game.history.push(snapshot());
-
-  const scorer = game.serving === "A" ? "scoreA" : "scoreB";
-  game[scorer]++;
-
-  game.events.push(`${team} scores`);
-
-  if (
-    game[scorer] >= 11 &&
-    game[scorer] - (team === "A" ? game.scoreB : game.scoreA) >= 2
-  ) {
-    game.gameOver = true;
-    announce(`Game over. Team ${team} wins.`);
-  } else {
-    announce(`Team ${team} scores. ${game.scoreA} to ${game.scoreB}.`);
-  }
-
-  save();
-  render();
-}
-
-function fault() {
-  if (game.gameOver) return;
-
-  game.history.push(snapshot());
-
-  if (game.server === 1) {
-    game.server = 2;
-  } else {
-    game.serving = game.serving === "A" ? "B" : "A";
-    game.server = 1;
-  }
-
-  game.events.push(`Service: Team ${game.serving}, server ${game.server}`);
-  save();
-  render();
-  announce(`Team ${game.serving} serving. Server ${game.server}.`);
-}
-
-function undo() {
-  if (!game.history.length) return;
-
-  const previous = game.history.pop();
-  game = {
-    ...previous,
-    history: game.history,
-    events: game.events.slice(0, -1)
-  };
-
-  save();
-  render();
-  announce("Last action undone.");
-}
-
-function reset() {
-  if (!confirm("Start a new game? Current game history will be cleared.")) return;
-  game = initial();
-  save();
-  render();
-}
-
-function render() {
-  document.getElementById("scoreA").textContent = game.scoreA;
-  document.getElementById("scoreB").textContent = game.scoreB;
-
-  document.getElementById("serveA").textContent =
-    game.serving === "A" ? `● SERVER ${game.server}` : "";
-
-  document.getElementById("serveB").textContent =
-    game.serving === "B" ? `● SERVER ${game.server}` : "";
-
-  document.getElementById("scoreCall").textContent =
-    `${game.scoreA} – ${game.scoreB} – ${game.server}`;
-
-  document.getElementById("server").textContent =
-    `Serving: Team ${game.serving} · Server ${game.server}`;
-
-  document.getElementById("status").textContent =
-    game.gameOver ? "GAME OVER" : "GAME IN PROGRESS";
-
-  document.getElementById("history").innerHTML =
-    game.events.length
-      ? game.events.slice().reverse().map((e, i) =>
-          `<div>${game.events.length - i}. ${e}</div>`
-        ).join("")
-      : "No points recorded yet.";
-
-  document.getElementById("pointA").disabled =
-    game.serving !== "A" || game.gameOver;
-
-  document.getElementById("pointB").disabled =
-    game.serving !== "B" || game.gameOver;
-}
-
-document.getElementById("pointA").addEventListener("click", () => score("A"));
-document.getElementById("pointB").addEventListener("click", () => score("B"));
-document.getElementById("undo").addEventListener("click", undo);
-document.getElementById("reset").addEventListener("click", reset);
-
-document.getElementById("voice").addEventListener("click", () => {
-  voiceOn = !voiceOn;
-  document.getElementById("voice").textContent =
-    voiceOn ? "🔊 Voice On" : "🔇 Voice Off";
-});
-
-render();
 
 .mode-selector {
   display: flex;
@@ -240,17 +82,67 @@ render();
   min-width: 140px;
 }
 
+header {
+  flex-wrap: wrap;
+}
 .voice-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 10px;
+  min-width: 0;
 }
-.voice-controls select { font: inherit; padding: 8px; border-radius: 8px; }
-.voice-controls label { font-size: 13px; }
+.voice-controls button,
+.voice-controls select,
+.voice-controls label {
+  position: static;
+  flex: 0 0 auto;
+  margin: 0;
+}
+.voice-controls button {
+  min-height: 44px;
+  white-space: nowrap;
+  padding: 10px 16px;
+}
+.voice-controls select {
+  font: inherit;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 8px;
+}
+.voice-controls label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+}
 #voiceStatus { color: #a9bed9; font-size: 13px; min-height: 1em; }
-@media(max-width:600px) {
-  header { flex-wrap: wrap; }
-  .voice-controls { justify-content: flex-start; }
+@media (max-width: 600px) {
+  header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .voice-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    justify-content: start;
+    gap: 10px;
+  }
+  .voice-controls select { width: 100%; }
 }
+
+.command-reference {
+  background: #1d2d44;
+  padding: 16px 20px;
+  margin-top: 22px;
+  border-radius: 14px;
+}
+.command-reference p { color: #c0d0e3; font-size: 14px; line-height: 1.5; }
+.command-list > div {
+  display: grid;
+  gap: 4px;
+  padding: 12px 0;
+  border-bottom: 1px solid #344760;
+}
+.command-list span { color: #c0d0e3; line-height: 1.5; }

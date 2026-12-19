@@ -165,11 +165,13 @@
     }
   }
 
+
   function stopVoice() {
     voiceOn = false;
     if (recognition) recognition.stop();
     recognition = null;
-    $("voice").textContent = "🔇 Voice Off";
+    $("voice").textContent = "🎙 Mic Off";
+    $("speakScore").textContent = "🔊 Score";
   }
 
   function startVoice() {
@@ -213,10 +215,18 @@
     }
   }
 
-  $("voice").addEventListener("click", () => {
-    if (voiceOn) stopVoice();
-    else startVoice();
-  });
+$("voice").addEventListener("click", () => {
+  if (voiceOn) {
+    stopVoice();
+  } else {
+    startVoice();
+  }
+});
+
+$("speakScore").addEventListener("click", () => {
+  announceScore();
+});
+
 
   mode = modeSelect.value || "doubles";
   modeSelect.value = mode;
